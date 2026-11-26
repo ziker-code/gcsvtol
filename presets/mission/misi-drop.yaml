@@ -1,0 +1,39 @@
+# Lapisan 4 - Misi: bergantung tugas. Misi dropping P3K KRTI.
+# Nilai PWM buka/tutup disimpan di blok gcs.drop (PRD 6.6), bukan diketik ulang tiap kali.
+layer: misi-drop
+kind: mission
+firmware: ArduCopter 4.6.3
+description: Misi waypoint + dropping P3K dengan servo di SERVO9 (AUX1)
+params:
+  SERVO9_FUNCTION:
+    value: 0
+    status: awal
+    alasan: Disabled = output dikendalikan misi / perintah DO_SET_SERVO
+    reboot: true
+  SERVO9_MIN:
+    value: 1000
+    status: awal
+    alasan: Batas bawah PWM servo drop
+  SERVO9_MAX:
+    value: 2000
+    status: awal
+    alasan: Batas atas PWM servo drop
+  WPNAV_SPEED:
+    value: 300
+    status: awal
+    alasan: 3 m/s agar drop lebih akurat (menimpa base)
+  LAND_SPEED:
+    value: 50
+    status: awal
+    alasan: Pendaratan pelan dengan payload
+gcs:
+  drop:
+    method: servo
+    servo_channel: 9
+    pwm_open: 1900
+    pwm_close: 1100
+    hover_before_s: 2
+    hold_open_s: 2
+  mission:
+    default_alt_m: 8
+    default_speed_ms: 3

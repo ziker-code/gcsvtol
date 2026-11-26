@@ -1,0 +1,79 @@
+# Lapisan 2 - Frame / ukuran: bergantung kelas drone.
+# Isi: FRAME_CLASS, FRAME_TYPE, ANGLE_MAX, MOT_THST_EXPO, filter gyro, harmonic notch, PID awal.
+# PERINGATAN: AUW ~1 kg jauh di atas kelas 5 inci biasa → PID & notch referensi belum tentu cocok.
+# Semua nilai tuning berstatus 'awal'; tuning lewat Mission Planner, hasilnya disimpan ke lapisan Unit.
+layer: 5in-quad-x
+kind: frame
+firmware: ArduCopter 4.6.3
+description: Drone 5 inci X, AUW ~1 kg
+params:
+  FRAME_CLASS:
+    value: 1
+    status: awal
+    alasan: Quad
+    reboot: true
+  FRAME_TYPE:
+    value: 1
+    status: awal
+    alasan: X
+  ANGLE_MAX:
+    value: 3000
+    status: awal
+    alasan: Sudut kemiringan maks 30 derajat, cukup untuk misi
+  MOT_THST_EXPO:
+    value: 0.55
+    status: awal
+    alasan: Rekomendasi Initial Parameters ArduPilot untuk prop 5 inci
+  MOT_SPIN_ARM:
+    value: 0.07
+    status: awal
+    alasan: Motor berputar pelan saat armed, cek di bench
+  MOT_SPIN_MIN:
+    value: 0.1
+    status: awal
+    alasan: Sedikit di atas SPIN_ARM agar motor tidak berhenti saat terbang
+  INS_GYRO_FILTER:
+    value: 60
+    status: awal
+    alasan: Rekomendasi Initial Parameters untuk prop 5 inci
+  INS_HNTCH_ENABLE:
+    value: 1
+    status: awal
+    alasan: Harmonic notch untuk meredam getaran motor; parameter INS_HNTCH_* lain muncul setelah ini aktif
+    reboot: true
+  INS_HNTCH_MODE:
+    value: 1
+    status: awal
+    alasan: Notch mengikuti throttle (tanpa ESC telemetry)
+  INS_HNTCH_FREQ:
+    value: 120
+    status: awal
+    alasan: Perkiraan frekuensi hover - wajib dicek dari log FFT
+  INS_HNTCH_BW:
+    value: 60
+    status: awal
+    alasan: Setengah dari frekuensi
+  ATC_RAT_RLL_P:
+    value: 0.08
+    status: awal
+    alasan: titik awal, belum dites di AUW 1 kg
+  ATC_RAT_RLL_I:
+    value: 0.08
+    status: awal
+    alasan: sama dengan P (pola default ArduPilot)
+  ATC_RAT_RLL_D:
+    value: 0.002
+    status: awal
+    alasan: titik awal kecil untuk 5 inci
+  ATC_RAT_PIT_P:
+    value: 0.08
+    status: awal
+    alasan: titik awal, belum dites di AUW 1 kg
+  ATC_RAT_PIT_I:
+    value: 0.08
+    status: awal
+    alasan: sama dengan P
+  ATC_RAT_PIT_D:
+    value: 0.002
+    status: awal
+    alasan: titik awal kecil untuk 5 inci

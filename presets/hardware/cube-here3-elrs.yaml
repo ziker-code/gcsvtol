@@ -1,0 +1,70 @@
+# Lapisan 3 - Hardware: bergantung komponen.
+# Cube Orange+ + Here3 (DroneCAN) + receiver ELRS (CRSF) + monitor baterai analog.
+layer: cube-here3-elrs
+kind: hardware
+firmware: ArduCopter 4.6.3
+description: Cube Orange+, GPS Here3 via CAN1, ELRS di TELEM1, power module analog
+params:
+  CAN_P1_DRIVER:
+    value: 1
+    status: awal
+    alasan: Aktifkan CAN1 untuk Here3
+    reboot: true
+  CAN_D1_PROTOCOL:
+    value: 1
+    status: awal
+    alasan: DroneCAN
+    reboot: true
+  GPS1_TYPE:
+    value: 9
+    status: awal
+    alasan: GPS DroneCAN (Here3). Di ArduCopter < 4.6 namanya GPS_TYPE
+    reboot: true
+  GPS_INJECT_TO:
+    value: 127
+    status: awal
+    alasan: Teruskan koreksi RTCM ke semua GPS
+  SERIAL1_PROTOCOL:
+    value: 23
+    status: awal
+    alasan: RCIN - receiver ELRS (CRSF) di port TELEM1
+    reboot: true
+  RSSI_TYPE:
+    value: 3
+    status: awal
+    alasan: RSSI dari protokol receiver (CRSF)
+  BATT_MONITOR:
+    value: 4
+    status: awal
+    alasan: Analog tegangan + arus dari power module
+    reboot: true
+  BATT_CAPACITY:
+    value: 1500
+    status: awal
+    alasan: Kapasitas baterai tim (mAh) - sesuaikan
+  BATT_LOW_VOLT:
+    value: 14.4
+    status: awal
+    alasan: 4S, 3.6 V/sel - pemicu BATT_FS_LOW_ACT
+  BATT_CRT_VOLT:
+    value: 13.6
+    status: awal
+    alasan: 4S, 3.4 V/sel - pemicu BATT_FS_CRT_ACT
+  SERVO1_FUNCTION:
+    value: 33
+    status: awal
+    alasan: Motor 1
+  SERVO2_FUNCTION:
+    value: 34
+    status: awal
+    alasan: Motor 2
+  SERVO3_FUNCTION:
+    value: 35
+    status: awal
+    alasan: Motor 3
+  SERVO4_FUNCTION:
+    value: 36
+    status: awal
+    alasan: Motor 4
+gcs:
+  min_battery_v: 15.2

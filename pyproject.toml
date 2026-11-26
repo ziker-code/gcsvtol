@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "krti-gcs"
+version = "0.1.0"
+description = "KRTI GCS & Preset Manager - ground control station tim VTOL IPB Robotic Club"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "pymavlink>=2.4.40",
+    "pyserial>=3.5",
+    "pyyaml>=6",
+    "ruamel.yaml>=0.18",
+    "pydantic>=2.5",
+    "httpx>=0.26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+krti-gcs = "krti_gcs.__main__:main"
+krti-presets = "krti_gcs.presets.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+
+[tool.setuptools.package-data]
+krti_gcs = ["data/param_meta/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["backend"]
+asyncio_default_fixture_loop_scope = "function"

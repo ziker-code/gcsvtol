@@ -1,0 +1,5 @@
+# Profil drone: lapisan dipakai dari bawah (kiri) ke atas (kanan). Lapisan atas menang.
+profile: VTOL-01
+description: 5in + Cube Orange+ + Here3 + ELRS + Misi Drop
+unit: VTOL-01
+layers: [base-krti, 5in-quad-x, cube-here3-elrs, misi-drop, unit-vtol-01]

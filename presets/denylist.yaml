@@ -1,0 +1,27 @@
+# Denylist parameter yang TIDAK PERNAH disalin antar drone (PRD 5.4).
+# Hasil kalibrasi dan identitas sensor bersifat per unit.
+# Pola memakai wildcard gaya shell: * = karakter apa saja.
+# TODO tim: cek ulang terhadap metadata versi firmware yang dipakai sebelum dianggap final.
+patterns:
+  # Kompas
+  - COMPASS_OFS*
+  - COMPASS_DIA*
+  - COMPASS_ODI*
+  - COMPASS_MOT*
+  - COMPASS_DEV_ID*
+  - COMPASS_PRIO*
+  # Akselerometer & gyro
+  - INS_ACCOFFS*
+  - INS_ACCSCAL*
+  - INS_ACC*_ID
+  - INS_GYR*_ID
+  - INS_GYROFFS*
+  # Level trim
+  - AHRS_TRIM*
+  # Kalibrasi radio
+  - RC*_MIN
+  - RC*_MAX
+  - RC*_TRIM
+  # Barometer & statistik/counter
+  - BARO*_GND_PRESS
+  - STAT_*

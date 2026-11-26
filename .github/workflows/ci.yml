@@ -1,0 +1,33 @@
+# CI: jalankan validator preset + unit test di setiap push (PRD 7.1, metrik "100% parameter punya alasan+status").
+name: CI
+on: [push, pull_request]
+
+jobs:
+  backend:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - name: Validasi preset
+        run: python -m krti_gcs.presets.cli validate
+      - name: Unit test + integrasi mini sim
+        run: python -m pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: npm run build

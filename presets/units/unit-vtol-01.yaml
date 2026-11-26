@@ -1,0 +1,11 @@
+# Lapisan 5 (atas) - Unit: khusus satu drone (SYSID, PID hasil tuning unit itu).
+# Diisi lewat tombol "Simpan ke preset" di tab Setup, atau diedit langsung lalu commit ke Git.
+layer: unit-vtol-01
+kind: unit
+firmware: ArduCopter 4.6.3
+description: Drone VTOL-01
+params:
+  SYSID_THISMAV:
+    value: 1
+    status: awal
+    alasan: ID MAVLink unit VTOL-01 (unik per drone)

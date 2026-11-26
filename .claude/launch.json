@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "krti-gcs",
+      "runtimeExecutable": "D:/PROJEK/PRIBADI/gcsvtol/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "krti_gcs", "--no-browser", "--port", "8000", "--connect", "udp:0.0.0.0:14550"],
+      "port": 8000
+    }
+  ]
+}

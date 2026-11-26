@@ -1,0 +1,109 @@
+# Lapisan 1 (bawah) - Base KRTI: sama untuk SEMUA drone tim.
+# Isi: failsafe, mode penerbangan, logging, geofence, kecepatan misi.
+# CATATAN: nilai di sini masih ILUSTRASI (status awal). Ganti dengan .param hasil Fase 0
+# (drone yang sudah terbang stabil dengan Mission Planner).
+layer: base-krti
+kind: base
+firmware: ArduCopter 4.6.3
+description: Pengaturan dasar keselamatan & misi KRTI untuk semua drone tim
+params:
+  # --- Failsafe ---
+  FS_THR_ENABLE:
+    value: 1
+    status: awal
+    alasan: Failsafe throttle aktif, aksi RTL saat sinyal RC hilang
+  FS_THR_VALUE:
+    value: 975
+    status: awal
+    alasan: Default ArduPilot; cek nilai PWM throttle saat RC dimatikan
+  FS_GCS_ENABLE:
+    value: 1
+    status: awal
+    alasan: RTL jika heartbeat GCS hilang saat misi (PRD 8 - GCS crash tidak boleh bikin drone hilang kendali)
+  FS_EKF_ACTION:
+    value: 1
+    status: awal
+    alasan: Land saat EKF bermasalah (default)
+  BATT_FS_LOW_ACT:
+    value: 2
+    status: awal
+    alasan: RTL saat baterai low
+  BATT_FS_CRT_ACT:
+    value: 1
+    status: awal
+    alasan: Land saat baterai kritis
+  # --- Mode penerbangan (switch 6 posisi) ---
+  FLTMODE1:
+    value: 0
+    status: awal
+    alasan: Stabilize - mode manual pilot
+  FLTMODE2:
+    value: 2
+    status: awal
+    alasan: AltHold
+  FLTMODE3:
+    value: 5
+    status: awal
+    alasan: Loiter - butuh GPS/RTK
+  FLTMODE4:
+    value: 3
+    status: awal
+    alasan: Auto - jalankan misi
+  FLTMODE5:
+    value: 6
+    status: awal
+    alasan: RTL
+  FLTMODE6:
+    value: 9
+    status: awal
+    alasan: Land
+  # --- Geofence ---
+  FENCE_ENABLE:
+    value: 1
+    status: awal
+    alasan: Geofence wajib saat misi otonom
+  FENCE_TYPE:
+    value: 3
+    status: awal
+    alasan: Bitmask ketinggian maks + lingkaran
+  FENCE_ALT_MAX:
+    value: 40
+    status: awal
+    alasan: Batas ketinggian lapangan lomba (sesuaikan guideline KRTI 2027)
+  FENCE_RADIUS:
+    value: 150
+    status: awal
+    alasan: Radius aman dari home di lapangan mini soccer
+  FENCE_ACTION:
+    value: 1
+    status: awal
+    alasan: RTL atau Land saat keluar fence
+  # --- Logging ---
+  LOG_DISARMED:
+    value: 0
+    status: awal
+    alasan: Tidak log saat disarm agar SD card tidak cepat penuh
+  # --- Arming ---
+  ARMING_CHECK:
+    value: 1
+    status: awal
+    alasan: Semua pre-arm check aktif - jangan dimatikan
+  # --- Kecepatan misi default ---
+  WPNAV_SPEED:
+    value: 500
+    status: awal
+    alasan: 5 m/s kecepatan horizontal misi (ditimpa lapisan misi bila perlu)
+  RTL_ALT:
+    value: 1500
+    status: awal
+    alasan: RTL di 15 m agar aman dari rintangan lapangan
+gcs:
+  require_rtk: true
+  mission:
+    min_alt_m: 3
+    max_alt_m: 40
+    max_leg_m: 300
+    min_leg_m: 1
+    fence_radius_m: 150
+    default_alt_m: 10
+    default_speed_ms: 3
