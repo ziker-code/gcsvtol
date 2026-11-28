@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, fmtParam, post, token } from "../api";
 import { useConfirm } from "../components/Confirm";
+import { PresetEditor } from "../components/PresetEditor";
 import type { DiffResult, DiffRow, Telemetry, UploadReport } from "../types";
 
 interface PresetsInfo {
@@ -201,6 +202,8 @@ export function SetupTab({ telem, notify, subscribe }: {
 
       <SaveToPreset info={info} telem={telem} notify={notify} />
       {prof && <HistoryPanel unit={prof.unit} notify={notify} connected={connected} armed={armed} onJob={setJob} />}
+      {info && <PresetEditor layers={prof ? prof.layers.map((l) => info.layers.find((x) => x.layer === l)).filter((x): x is PresetsInfo["layers"][number] => !!x) : info.layers}
+        notify={notify} onSaved={() => { loadInfo(true); setDiff(null); }} />}
     </div>
   );
 }

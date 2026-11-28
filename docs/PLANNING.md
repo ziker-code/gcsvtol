@@ -75,3 +75,31 @@ Di luar lingkup versi ini (sesuai PRD): P-10 editor preset di UI (C), P-11, R-05
 - Uji SITL/hardware tidak bisa dilakukan di sesi ini → semua jalur I/O ditulis di atas antarmuka yang
   dites dengan drone palsu; uji SITL menjadi langkah pertama tim.
 - Nilai di contoh preset hanya ilustrasi (status `awal`) — wajib diganti dengan `.param` hasil Fase 0.
+
+---
+
+## 7. Sesi 2 (2026-11-28) — P-10 editor preset & L-02 ekspor log riset
+
+### P-10 Editor preset di UI (PRD 4, persona "Anggota Software: editor YAML")
+| Bagian | Rencana |
+|---|---|
+| Backend `presets/editor.py` | `edit_params()` tambah/ubah/hapus parameter satu lapisan (ruamel, komentar terjaga) dan `replace_raw()` untuk mode Lanjutan (teks YAML penuh) |
+| Aturan (sama dengan PRD 5.3 & 5.6) | denylist ditolak; status `final` tidak bisa diberikan; parameter yang sudah `final` tidak bisa diubah/dihapus dari aplikasi (hanya lewat review Git); `dites` wajib ID log; alasan wajib; lapisan divalidasi (`validate_layer`) **sebelum** ditulis → error = tidak ditulis |
+| Tabrakan edit | setiap baca mengembalikan `hash` isi file; simpan dengan hash lama → 409 jika file sudah berubah (diedit orang lain / Git pull) |
+| API | `GET /api/presets/layer/{nama}`, `PUT /api/presets/layer/{nama}`, `PUT /api/presets/layer/{nama}/raw` |
+| UI | tab Setup → kartu "Editor preset": pilih lapisan → tabel parameter (edit inline, tambah, hapus) dengan info metadata (satuan, rentang, deskripsi); tab "YAML (Lanjutan)" |
+| Di luar lingkup | membuat file lapisan/profil baru dari UI (tetap salin file, lihat MENAMBAH_PRESET.md); edit blok `gcs` lewat mode YAML saja |
+
+### L-02 Ekspor ringkasan penerbangan ke format log riset (masalah / sebab / solusi / evaluasi)
+| Bagian | Rencana |
+|---|---|
+| Perekam `logs/flight.py` | `FlightRecorder` 4 Hz: catat `flight_start`/`flight_end` (arm/disarm, termasuk arm dari RC), `telem` tiap 2 detik saat armed, `mode_change`, dan `drop_detected` (output servo drop berubah ke PWM buka — menangkap drop AUTO dari misi, bukan hanya drop manual) |
+| Ringkasan `logs/export.py` | baca JSONL sesi → per penerbangan: durasi, ketinggian & kecepatan maks, baterai awal/akhir/min, arus maks, distribusi status RTK, satelit min, urutan mode, daftar drop (waktu, posisi, ketinggian, RTK), pesan peringatan; plus aktivitas GCS (upload preset, misi, override) |
+| Temuan otomatis | link hilang, baterai di bawah ambang, drop tanpa RTK Fixed, arm override, disarm darurat, upload tidak hijau, misi tidak terverifikasi → disarankan sebagai isi "Masalah" (tetap diisi/diperiksa manusia) |
+| Format | Markdown: judul `LR-YYYY-MM-DD`, tabel identitas, bagian Masalah/Sebab/Solusi/Evaluasi, lalu lampiran data otomatis |
+| API | `GET /api/logs/summary?file=`, `POST /api/logs/export` → markdown |
+| UI | tab Terbang → kartu "Log riset": pilih sesi → ringkasan → isi 4 bagian → unduh `.md` / salin |
+
+### Uji
+Unit test editor (aturan final/denylist/hash/komentar terjaga), recorder (transisi arm, drop servo), ringkasan & markdown,
+tes API, lalu uji manual di browser dengan mini sim (terbang + drop AUTO → ekspor).

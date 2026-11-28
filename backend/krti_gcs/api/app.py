@@ -29,7 +29,9 @@ def create_app(settings: Settings | None = None, conn: ConnectionManager | None 
         context.hub.bind(asyncio.get_running_loop())
         task = asyncio.create_task(context.hub.run(context.snapshot))
         context.event("app_start", version=__version__)
+        context.start_recorder()
         yield
+        context.stop_recorder()
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task

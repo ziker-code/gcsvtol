@@ -11,12 +11,18 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   try { data = text ? JSON.parse(text) : null; } catch { /* teks biasa */ }
   if (!res.ok) {
     const detail = data && typeof data === "object" && "detail" in data ? data.detail : text;
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+    const msg = typeof detail === "string" ? detail
+      : detail && typeof detail === "object" && "message" in detail ? String(detail.message) : JSON.stringify(detail);
+    const err = new Error(msg) as Error & { status?: number; detail?: unknown };
+    err.status = res.status;
+    err.detail = detail;
+    throw err;
   }
   return data as T;
 }
 
 export const post = <T = any>(path: string, body: unknown = {}) => api<T>(path, { body });
+export const put = <T = any>(path: string, body: unknown) => api<T>(path, { method: "PUT", body });
 
 /** Minta token konfirmasi untuk aksi berbahaya (dipanggil SETELAH pengguna mengonfirmasi). */
 export async function token(action: string): Promise<string> {

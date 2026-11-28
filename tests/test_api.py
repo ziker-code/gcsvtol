@@ -136,3 +136,53 @@ def test_session_log_written(client, tmp_path):
     entries = client.get("/api/logs/recent").json()["entries"]
     assert any(e["kind"] == "rtl" for e in entries)
     assert list((tmp_path / "logs" / "sessions").glob("*.jsonl"))
+
+
+# ---------------------------------------------------------------- P-10 editor preset
+def test_layer_editor_api(client):
+    g = client.get("/api/presets/layer/unit-vtol-01").json()
+    assert g["kind"] == "unit" and "VTOL-01" in g["used_by"] and g["params"][0]["name"] == "SYSID_THISMAV"
+    assert g["params"][0]["meta"]["display"]
+    body = {"hash": g["hash"], "upserts": [{"name": "ATC_RAT_PIT_P", "value": 0.09, "status": "awal",
+                                           "alasan": "titik awal"}]}
+    r = client.put("/api/presets/layer/unit-vtol-01", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["changed"] == ["ATC_RAT_PIT_P"]
+    # hash lama → konflik
+    assert client.put("/api/presets/layer/unit-vtol-01", json=body).status_code == 409
+    # merge profil ikut berubah
+    m = client.get("/api/presets/merged/VTOL-01").json()["merged"]["params"]
+    assert m["ATC_RAT_PIT_P"]["layer"] == "unit-vtol-01"
+    # aturan: denylist ditolak dengan pesan jelas
+    g = client.get("/api/presets/layer/unit-vtol-01").json()
+    bad = {"hash": g["hash"], "upserts": [{"name": "COMPASS_OFS_X", "value": 1, "status": "awal", "alasan": "x"}]}
+    r = client.put("/api/presets/layer/unit-vtol-01", json=bad)
+    assert r.status_code == 400 and "denylist" in r.json()["detail"]["message"]
+    # mode YAML
+    raw = g["raw"].replace("value: 0.09", "value: 0.1")
+    r = client.put("/api/presets/layer/unit-vtol-01/raw", json={"hash": g["hash"], "text": raw})
+    assert r.status_code == 200 and r.json()["changed"] == ["ATC_RAT_PIT_P"]
+    kinds = [e["kind"] for e in client.get("/api/logs/recent").json()["entries"]]
+    assert kinds.count("preset_edit") == 2
+    assert client.get("/api/presets/layer/tidak-ada").status_code in (400, 404)
+
+
+# ---------------------------------------------------------------- L-02 ekspor log riset
+def test_log_summary_and_export(client):
+    ctx = client.app.state.ctx
+    st = client.conn.state
+    st.lat, st.lon, st.mode, st.fix_type, st.battery_v = -6.5, 106.7, "GUIDED", 6, 16.4
+    ctx.record_tick()
+    st.armed = True
+    st.alt_rel = 5.0
+    ctx.record_tick()
+    st.servo[9] = 1900  # drop otomatis
+    ctx.record_tick()
+    st.armed = False
+    ctx.record_tick()
+    s = client.get("/api/logs/summary").json()
+    assert s["current"] and len(s["flights"]) == 1 and len(s["flights"][0]["drops"]) == 1
+    assert s["suggested_id"].startswith("LR-") and s["unit"] == "VTOL-01"
+    r = client.post("/api/logs/export", json={"judul": "Uji API", "solusi": "ganti servo"}).json()
+    assert r["filename"].startswith("LR-") and "## Solusi\n\nganti servo" in r["markdown"]
+    assert client.get("/api/logs/summary", params={"file": "../../etc.jsonl"}).status_code == 404

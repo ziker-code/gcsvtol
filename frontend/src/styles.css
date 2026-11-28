@@ -119,3 +119,20 @@ td.alasan { color: var(--muted); max-width: 380px; }
   .form-grid { grid-template-columns: 1fr 1fr; }
 }
 table.items input.num { width: 56px; } table.items select { max-width: 110px; }
+
+/* editor preset (P-10) */
+.editor-scroll { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+table.editor th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+table.editor input.alasan-input { width: 100%; min-width: 220px; }
+table.editor input.log-input { width: 120px; }
+table.editor input.pname { width: 150px; }
+table.editor select { max-width: 200px; }
+table.editor tr.changed td { background: rgba(37, 99, 235, .14); }
+table.editor tr.bad td { background: rgba(220, 38, 38, .16); }
+table.editor tr.deleted td { opacity: .5; text-decoration: line-through; }
+textarea { background: #0b1427; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; resize: vertical; }
+textarea.yaml { width: 100%; min-height: 420px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+/* log riset (L-02) */
+.log-form { grid-template-columns: 1fr 1fr; }
+.log-form label.wide textarea { width: 100%; }
+.md-preview { white-space: pre-wrap; background: #0b1427; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12px; max-height: 320px; overflow: auto; }

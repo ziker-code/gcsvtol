@@ -41,8 +41,9 @@ Lalu di GCS hubungkan ke `udp:0.0.0.0:14550`.
 | M-03 | Jalankan misi AUTO di SITL, amati `SERVO9` di console (`servo9`) | servo membuka di titik drop SETELAH hover, lalu menutup |
 | G-04 | Cabut GPS (`param set SIM_GPS1_ENABLE 0`), ubah 1 parameter, turunkan baterai (`param set SIM_BATT_VOLTAGE 13`) | tombol ARM ditolak untuk tiap kasus |
 | G-03 | Coba disarm saat terbang | ditolak; RTL selalu bisa 1 klik |
+| L-02 | Setelah misi AUTO + drop, buka Terbang → Log riset | 1 penerbangan, drop otomatis tercatat dengan posisi & status RTK |
 
-Catat hasil di log riset (format masalah / sebab / solusi / evaluasi).
+Catat hasil di log riset (format masalah / sebab / solusi / evaluasi) — gunakan kartu **Log riset** di tab Terbang.
 
 > Catatan M-03: urutan perintah DO di ArduPilot dijalankan saat NAV sebelumnya *dimulai*.
 > Builder misi sudah memperhitungkan ini (lihat `backend/krti_gcs/mission/builder.py`), tetapi

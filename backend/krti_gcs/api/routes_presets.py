@@ -7,8 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
+from ..presets.editor import EditConflict, EditRejected, ParamEdit, edit_params, file_hash, replace_raw
 from ..presets.history import format_param_file
 from ..presets.models import ParamStatus
+from ..presets.validator import validate_layer
 from ..presets.uploader import Uploader, merged_from_params
 from ..presets.writer import SaveItem, SaveRejected, save_to_layer
 from .context import AppContext
@@ -58,7 +60,7 @@ def list_presets(c: AppContext = Depends(ctx)):
                      for p, _ in c.store.profiles.values()],
         "layers": [{"layer": l.layer.layer, "kind": l.layer.kind, "firmware": l.layer.firmware,
                     "description": l.layer.description, "params": len(l.layer.params),
-                    "file": str(l.path.relative_to(c.store.root))} for l in c.store.layers.values()],
+                    "file": l.path.relative_to(c.store.root).as_posix()} for l in c.store.layers.values()],
         "errors": c.store.errors,
         "denylist": c.store.denylist.patterns,
         "active_profile": c.active_profile,
@@ -203,7 +205,7 @@ def save_from_drone(body: SaveBody, c: AppContext = Depends(ctx)):
         c.invalidate_presets()
         c.event("preset_save", layer=body.layer, file=str(loaded.path.name),
                 params={i.name: i.value for i in items})
-        return {"changed": changed, "file": str(loaded.path.relative_to(c.store.root)),
+        return {"changed": changed, "file": loaded.path.relative_to(c.store.root).as_posix(),
                 "hint": "Commit perubahan ke Git agar bisa direview (git add presets && git commit)"}
 
 
@@ -254,3 +256,101 @@ def rollback(unit: str, body: RollbackBody, c: AppContext = Depends(ctx)):
         threading.Thread(target=_run_upload, args=(c, job, merged, None, body.allow_reboot, "rollback"),
                          daemon=True).start()
         return {"job": job.id}
+
+
+# ---------------------------------------------------------------- editor preset (P-10)
+def _editor_meta(c: AppContext):
+    fw = c.conn.state.firmware
+    return c.presets.metadata_for(fw), fw or f"ArduCopter {c.presets.default_firmware}"
+
+
+@router.get("/presets/layer/{name}")
+def get_layer(name: str, c: AppContext = Depends(ctx)):
+    """Isi satu lapisan untuk editor: parameter + info metadata + teks YAML mentah + hash file."""
+    with api_errors():
+        loaded = c.store.get_layer(name)
+    meta, target = _editor_meta(c)
+    layer = loaded.layer
+    params = []
+    for pname, p in layer.params.items():
+        info = meta.get(pname)
+        params.append({
+            "name": pname, "value": p.value, "status": p.status.value, "alasan": p.alasan, "log": p.log,
+            "reboot": p.reboot, "drone": c.conn.params.get(pname),
+            "meta": info.to_dict() if info else None,
+        })
+    issues = validate_layer(layer, c.store.denylist, meta, target)
+    return {
+        "layer": layer.layer, "kind": layer.kind, "firmware": layer.firmware, "description": layer.description,
+        "file": loaded.path.relative_to(c.store.root).as_posix(), "hash": file_hash(loaded.path),
+        "raw": loaded.path.read_text(encoding="utf-8"), "params": params,
+        "gcs": layer.gcs.model_dump(exclude_none=True) if layer.gcs else None,
+        "issues": [i.to_dict() for i in issues], "metadata_firmware": meta.firmware,
+        "used_by": [p.profile for p, _ in c.store.profiles.values() if name in p.layers],
+        "denylist": c.store.denylist.patterns,
+    }
+
+
+class EditEntry(BaseModel):
+    name: str
+    value: float
+    status: ParamStatus
+    alasan: str
+    log: str | None = None
+    reboot: bool | None = None
+
+
+class EditBody(BaseModel):
+    hash: str
+    upserts: list[EditEntry] = []
+    deletes: list[str] = []
+
+
+class RawBody(BaseModel):
+    hash: str
+    text: str
+
+
+def _edit_response(c: AppContext, name: str, loaded, res, mode: str) -> dict:
+    c.invalidate_presets()
+    if res.changed or res.deleted:
+        c.event("preset_edit", layer=name, file=loaded.path.name, mode=mode, changed=res.changed, deleted=res.deleted)
+    return {"changed": res.changed, "deleted": res.deleted, "hash": res.hash,
+            "warnings": [i.to_dict() for i in res.issues], "file": loaded.path.relative_to(c.store.root).as_posix(),
+            "hint": "Commit perubahan ke Git agar bisa direview (git add presets && git commit)"}
+
+
+def _edit_errors(e: Exception):
+    if isinstance(e, EditConflict):
+        return HTTPException(409, str(e))
+    detail = {"message": str(e), "issues": [i.to_dict() for i in getattr(e, "issues", [])]}
+    return HTTPException(400, detail)
+
+
+@router.put("/presets/layer/{name}")
+def edit_layer(name: str, body: EditBody, c: AppContext = Depends(ctx)):
+    """Tambah/ubah/hapus parameter satu lapisan. Ditolak seluruhnya jika ada satu pelanggaran."""
+    with api_errors():
+        loaded = c.store.get_layer(name)
+    meta, target = _editor_meta(c)
+    edits = [ParamEdit(e.name, e.value, e.status, e.alasan, e.log, e.reboot) for e in body.upserts]
+    try:
+        res = edit_params(loaded.path, loaded.layer.kind or "unit", edits, body.deletes, c.store.denylist, meta,
+                          target, body.hash)
+    except (EditRejected, EditConflict) as e:
+        raise _edit_errors(e) from e
+    return _edit_response(c, name, loaded, res, "form")
+
+
+@router.put("/presets/layer/{name}/raw")
+def edit_layer_raw(name: str, body: RawBody, c: AppContext = Depends(ctx)):
+    """Mode Lanjutan: simpan teks YAML penuh (tetap divalidasi, aturan final & denylist berlaku)."""
+    with api_errors():
+        loaded = c.store.get_layer(name)
+    meta, target = _editor_meta(c)
+    try:
+        res = replace_raw(loaded.path, loaded.layer.kind or "unit", body.text, c.store.denylist, meta, target,
+                          body.hash)
+    except (EditRejected, EditConflict) as e:
+        raise _edit_errors(e) from e
+    return _edit_response(c, name, loaded, res, "yaml")

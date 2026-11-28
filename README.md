@@ -72,6 +72,31 @@ Skenario lain:
 - **Drone crash, FC diganti**: pilih profil unit (mis. VTOL-01) → Bandingkan → Upload. Atau **Rollback** ke snapshot di Riwayat.
 - **Cek cepat sebelum terbang**: Setup → *Bandingkan dengan preset* harus "Semua parameter sudah sama".
   Checklist di tab Terbang juga mengecek ini otomatis.
+- **Mengubah preset tanpa membuka file YAML** (P-10): Setup → *5. Editor preset* → pilih lapisan →
+  ubah nilai/status/alasan/ID log di tabel, *+ Tambah parameter*, atau *hapus* → **Simpan ke file** →
+  `git commit`. Aturannya sama dengan validator CI:
+  - parameter denylist (kalibrasi) ditolak; nilai dicek terhadap rentang ArduPilot (ditampilkan di bawah nama);
+  - status `dites` wajib ID log riset; alasan wajib;
+  - parameter **`final` terkunci 🔒** — hanya bisa diubah lewat review Git oleh ketua riset;
+  - jika ada satu saja yang melanggar, **file tidak ditulis sama sekali**;
+  - jika file berubah di tempat lain (git pull, editor lain) sejak dibuka, penyimpanan ditolak → muat ulang.
+  Mode **YAML (Lanjutan)** untuk blok `gcs:` (drop, batas misi, ambang baterai) dan komentar; nama lapisan &
+  `kind` tidak bisa diubah dari sini. Membuat lapisan/profil baru tetap dengan menyalin file (docs/MENAMBAH_PRESET.md).
+
+## 3b. Setelah terbang — entri log riset (L-02)
+
+Tab **Terbang** → kartu **Log riset** → *buka* → pilih sesi (default sesi ini). Aplikasi merangkum tiap
+penerbangan (arm → disarm, **termasuk arm dari RC**): durasi, ketinggian & kecepatan maks, baterai
+awal/akhir/min, arus maks, persentase waktu RTK Fixed/Float/3D, urutan mode, perintah GCS, pesan peringatan,
+dan **setiap drop** (waktu, posisi, ketinggian, status GPS) — drop manual maupun drop otomatis dari misi AUTO
+(dideteksi dari output servo drop). Isi **Masalah / Sebab / Solusi / Evaluasi** → *Unduh .md* atau *Salin*.
+
+- **Temuan otomatis** (link hilang, baterai di bawah `gcs.min_battery_v`, drop tanpa RTK Fixed, AUTO tanpa drop,
+  arm override, disarm darurat, upload preset tidak hijau, misi tidak terverifikasi, pesan WARNING drone,
+  disarm tidak tercatat) dipakai sebagai isi *Masalah* jika kolom itu dikosongkan — tetap periksa manual.
+- ID default `LR-<tanggal sesi>`; ganti jika satu hari ada beberapa entri.
+- Data mentah tetap di `logs/sessions/*.jsonl` (event `flight_start`, `telem` tiap 2 s, `mode_change`,
+  `drop_detected`, `flight_end`).
 
 ## 4. Hari lomba (Skenario 4)
 
@@ -124,12 +149,14 @@ FastAPI (satu proses Python)                                                    
                protokol parameter & COMMAND_ACK. SATU-SATUNYA pemilik port drone.
   presets/     store (YAML+Pydantic) → merge berlapis → validator (denylist, rentang, read-only,
                kalibrasi, log riset, versi firmware) → diff → uploader → history / writer (simpan ke preset)
+               / editor (edit parameter & YAML dari UI, hash anti-tabrakan)
   rtk/         StreamSplitter (RTCM3 + UBX) → RtcmFragmenter (GPS_RTCM_DATA ≤180 B, maks 4 fragmen)
                → dikirim lewat ConnectionManager; survey-in & posisi tetap (UBX CFG-TMODE3)
   mission/     model → template KRTI → validasi (geofence, ketinggian, jarak) → builder item MAVLink
                → protokol upload/download + perbandingan → file JSON / .waypoints
   safety/      checklist pra-terbang, token konfirmasi
-  logs/        log sesi JSONL (perintah, upload, event, STATUSTEXT, posisi saat drop)
+  logs/        log sesi JSONL (perintah, upload, event, STATUSTEXT, posisi saat drop);
+               FlightRecorder 4 Hz (arm/disarm, telemetri, mode, drop dari output servo); ekspor log riset
   api/         routes_presets, routes_mission, routes_flight, tiles, hub WebSocket
 ```
 
@@ -140,7 +167,8 @@ antarmuka `ParamTransport`/`Link` sehingga dites dengan drone palsu tanpa hardwa
 
 ```
 backend/krti_gcs/   kode backend (lihat di atas); data/param_meta/ = metadata parameter ArduCopter 4.6.3
-frontend/src/       UI: tabs/SetupTab, MissionTab, FlyTab; components/ StatusBar, MapView, Confirm, SlideToConfirm
+frontend/src/       UI: tabs/SetupTab, MissionTab, FlyTab; components/ StatusBar, MapView, Confirm, SlideToConfirm,
+                    PresetEditor, ResearchLog
 presets/            preset YAML (lihat docs/MENAMBAH_PRESET.md)
 history/            snapshot & laporan upload per unit (dibuat otomatis; di-commit sebagai catatan riset)
 missions/           file misi tersimpan
@@ -160,12 +188,14 @@ docs/               planning, log implementasi, panduan
 | `POST /api/presets/diff` | diff profil vs drone |
 | `POST /api/presets/upload` → `GET /api/presets/upload/{job}` | upload + verifikasi (progres via WS) |
 | `POST /api/presets/save` | simpan nilai drone ke lapisan preset |
+| `GET /api/presets/layer/{nama}`, `PUT /api/presets/layer/{nama}`, `PUT …/{nama}/raw` | editor preset (P-10); body membawa `hash` |
 | `GET /api/history/{unit}`, `POST /api/history/{unit}/rollback` | riwayat & rollback |
 | `POST /api/rtk/start|stop|survey|save-base|use-base`, `GET /api/rtk/status` | RTK |
 | `POST /api/mission/upload|validate|template|files`, `GET /api/mission` | misi |
 | `POST /api/action/token` lalu `/api/action/{arm,disarm,mode,takeoff,auto,drop,servo-test}` | aksi bertoken |
 | `POST /api/action/rtl`, `/api/action/land` | satu klik, tanpa token |
-| `GET /api/checklist`, `GET /api/logs/recent` | checklist, log sesi |
+| `GET /api/checklist`, `GET /api/logs/recent`, `GET /api/logs/files` | checklist, log sesi |
+| `GET /api/logs/summary?file=`, `POST /api/logs/export` | ringkasan penerbangan & entri log riset Markdown (L-02) |
 
 ## 7. Pengujian
 
@@ -176,7 +206,8 @@ docs/               planning, log implementasi, panduan
 .venv\Scripts\python -m krti_gcs.presets.cli validate
 ```
 
-109 tes: Preset Engine (merge, denylist, validator, diff < 2 s, writer, riwayat), uploader dengan drone palsu
+138 tes: Preset Engine (merge, denylist, validator, diff < 2 s, writer, riwayat, editor UI: aturan final/denylist/
+rentang/hash, komentar YAML terjaga), perekam penerbangan & ekspor log riset, uploader dengan drone palsu
 (hijau 5× berturut-turut, kalibrasi tidak berubah, reboot, parameter baru, gagal → merah, armed → diblokir),
 misi (template, validasi, drop, upload/download 10×), RTK (CRC, splitter, fragmentasi, survey-in),
 checklist menolak arm untuk tiap syarat gagal, API end-to-end, dan **integrasi MAVLink sungguhan via UDP**
@@ -190,13 +221,13 @@ di Windows & Linux + build UI.
 | K-01, K-02 | USB/UDP/TCP, auto-detect port & baud, indikator heartbeat | ✅ |
 | P-01..P-07 | snapshot, preset berlapis, diff, denylist, upload+verifikasi, reboot terpandu, validasi rentang | ✅ |
 | P-08, P-09 | riwayat & rollback, simpan ke preset | ✅ |
-| P-10 | editor preset di UI | ⏳ (C) — edit YAML langsung |
+| P-10 | editor preset di UI (tabel + YAML Lanjutan) | ✅ |
 | G-01..G-04 | telemetri, peta, aksi berpengaman, checklist | ✅ |
 | R-01..R-03 | status RTK, relay RTCM, survey-in | ✅ (perlu uji dengan Here+ asli) |
 | R-04 | simpan & pakai posisi base | ✅ (perlu uji hardware) |
 | M-01..M-06 | misi di peta, upload/download, drop servo/gripper, drop manual + uji servo, template KRTI, file | ✅ |
 | L-01 | log sesi | ✅ |
-| L-02 | ekspor ke format log riset | ⏳ (C) |
+| L-02 | ekspor ringkasan penerbangan ke format log riset | ✅ (drop AUTO perlu dicek di SITL) |
 | P-11, R-05, X-01 | wizard ukuran lain, NTRIP, kalibrasi in-app | ❌ (W, sesuai PRD) |
 
 ## 9. Yang BELUM diverifikasi (wajib sebelum dipakai terbang)
@@ -204,6 +235,8 @@ di Windows & Linux + build UI.
 - **Belum dites dengan ArduPilot SITL maupun Cube Orange+/Here3/Here+ asli.** Semua jalur MAVLink baru
   dites dengan mini sim. Jalankan skenario di [docs/SITL.md](docs/SITL.md), lalu bench test (props dilepas).
 - **Urutan drop di misi** (DO_SET_SERVO setelah NAV) harus dikonfirmasi di SITL (kriteria M-03).
+- **Deteksi drop otomatis untuk log riset** membaca `SERVO_OUTPUT_RAW` (2 Hz). Pastikan di SITL bahwa drop AUTO
+  tercatat; dengan `drop.method: gripper` drop AUTO belum terdeteksi (hanya drop manual yang tercatat).
 - **Nilai di preset contoh hanya ilustrasi** (semua status `awal`). Ganti dengan `.param` hasil Fase 0.
 - Survey-in & RTCM output memakai perintah UBX untuk u-blox M8P (Here+); cek dengan base asli.
 - Ambang RTK/baterai adalah nilai awal — sesuaikan dari uji lapangan mini soccer.

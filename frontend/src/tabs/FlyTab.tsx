@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, fmt, post, token } from "../api";
 import { useConfirm } from "../components/Confirm";
 import { MapView } from "../components/MapView";
+import { ResearchLog } from "../components/ResearchLog";
 import { SlideToConfirm } from "../components/SlideToConfirm";
 import type { LogEntry, Mission, Telemetry } from "../types";
 
@@ -141,6 +142,7 @@ export function FlyTab({ telem, notify, mission, subscribe }: {
         </section>
 
         <RtkPanel telem={telem} notify={notify} />
+        <ResearchLog notify={notify} />
 
         <section className="card">
           <h3>Pesan</h3>

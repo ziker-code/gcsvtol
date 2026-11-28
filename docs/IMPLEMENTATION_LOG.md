@@ -5,6 +5,49 @@ Tambahkan entri baru di ATAS setiap kali selesai mengimplementasikan sesuatu.
 
 ---
 
+## 2026-11-28 — Sesi 2: P-10 editor preset di UI & L-02 ekspor log riset
+
+**Rencana**: [PLANNING.md bagian 7](PLANNING.md). Dengan sesi ini semua fitur M, S, dan C di PRD sudah
+diimplementasikan; yang tersisa hanya fitur W (sengaja tidak dibuat sesuai PRD).
+
+### Yang dibuat
+| Fitur | Hasil | File utama |
+|---|---|---|
+| P-10 backend | `edit_params` (tambah/ubah/hapus, ruamel → komentar terjaga) & `replace_raw` (mode YAML). Aturan: denylist, `final` tidak bisa diberikan dan parameter `final` terkunci, `dites` wajib log, alasan wajib, seluruh lapisan divalidasi sebelum ditulis, hash file anti-tabrakan (409) | `presets/editor.py`, `api/routes_presets.py` |
+| P-10 UI | Setup → "5. Editor preset": tabel per lapisan dengan info metadata (deskripsi, satuan, rentang, reboot), pilihan enum, nilai drone, cek di browser sebelum kirim, mode YAML (Lanjutan) | `components/PresetEditor.tsx` |
+| L-02 perekam | `FlightRecorder` 4 Hz: `flight_start/end` (arm dari mana pun, termasuk RC), `telem` tiap 2 s, `mode_change`, `drop_detected` dari output servo drop | `logs/flight.py`, `api/context.py` |
+| L-02 ekspor | ringkasan per penerbangan + temuan otomatis → Markdown `LR-YYYY-MM-DD` (Masalah/Sebab/Solusi/Evaluasi + lampiran data) | `logs/export.py`, `api/routes_flight.py` |
+| L-02 UI | Terbang → kartu "Log riset": pilih sesi, temuan otomatis, form 4 bagian, unduh .md / salin / pratinjau | `components/ResearchLog.tsx` |
+
+### Verifikasi
+- `pytest`: **138 lulus** (+29: `tests/test_editor.py`, `tests/test_logs_export.py`, 2 tes API baru).
+- `npm run build` sukses.
+- Uji manual di browser + mini sim (preset disalin ke folder sementara agar repo tidak berubah):
+  - Editor: tambah `ATC_RAT_PIT_P` status `dites` tanpa ID log → ditolak di UI; nilai 99 → ditolak server
+    ("di luar rentang [0.01, 0.5]"); nilai 0.12 → tersimpan, komentar file tetap ada; mode YAML tampil.
+  - Log riset: arm (override) → GUIDED → drop manual → RTL → LAND → disarm otomatis. Ringkasan: 1 penerbangan
+    17 s, maks 10 m, drop manual + `drop_detected` digabung jadi 1 drop, temuan "drop tanpa RTK Fixed (3D)" dan
+    "arm override"; Markdown lengkap.
+
+### Bug yang ditemukan & diperbaiki saat pengujian
+1. Mode tercatat dua kali jika berubah pada tick yang sama dengan arm (GUIDED → GUIDED) → urutan mode di-dedup.
+2. Perintah ARM & ganti mode tidak masuk "Perintah GCS" karena tercatat sesaat *sebelum* perekam melihat drone
+   armed → perintah ≤ 5 s sebelum `flight_start` ikut penerbangan itu.
+3. Path file di Windows tampil dengan backslash → `as_posix()`.
+
+### Keputusan desain
+- Editor menulis langsung ke file di `presets/`; review tetap lewat Git (commit/PR), bukan di aplikasi.
+- Parameter `final` tidak bisa disentuh dari aplikasi (form maupun YAML); komentar boleh ditambah.
+- Membuat lapisan/profil baru tidak dari UI (cukup salin file) — menghindari lapisan yang tidak dirujuk profil.
+- Temuan otomatis hanya *kandidat* isi Masalah; manusia tetap menulis sebab/solusi/evaluasi.
+
+### Belum / langkah berikutnya
+1. Uji SITL ([SITL.md](SITL.md)): M-03 (urutan drop), P-05 (5× hijau), dan pastikan `drop_detected` muncul saat drop AUTO.
+2. Drop AUTO dengan `method: gripper` belum terdeteksi perekam (hanya drop manual yang tercatat).
+3. Bench test hardware & isi preset dengan `.param` Fase 0 (sama seperti Sesi 1).
+
+---
+
 ## 2026-11-26 — Sesi 1: implementasi awal seluruh fitur M + sebagian S
 
 **Sumber**: PRD — KRTI GCS & Preset Manager (26 Nov 2026). Rencana: [PLANNING.md](PLANNING.md).
@@ -52,7 +95,7 @@ Tambahkan entri baru di ATAS setiap kali selesai mengimplementasikan sesuatu.
 1. Uji SITL sesuai tabel di [SITL.md](SITL.md) — terutama M-03 (urutan drop) dan P-05 (5× hijau).
 2. Bench test Cube Orange+ + Here3 + ELRS + base Here+ (survey-in & relay RTCM nyata).
 3. Isi preset dengan `.param` Fase 0 (ganti nilai ilustrasi).
-4. Fitur C: P-10 editor preset di UI, L-02 ekspor log riset.
+4. ~~Fitur C: P-10 editor preset di UI, L-02 ekspor log riset~~ → selesai di Sesi 2.
 5. ~~Repo belum di-`git init`~~ → sudah (`main`, commit awal). Tinggal push manual ke GitHub tim agar CI berjalan.
    Catatan: `.gitignore` sempat berisi `logs/` yang ikut mengabaikan paket `backend/krti_gcs/logs/`;
    sekarang dipatok ke root (`/logs/`, `/tiles_cache/`) dan `*.tsbuildinfo` diabaikan.

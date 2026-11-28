@@ -2,6 +2,10 @@
 
 Preset adalah file YAML di `presets/`, satu file per lapisan, dan **dikelola lewat Git**.
 
+Mengubah parameter lapisan yang sudah ada bisa langsung dari aplikasi: tab **Setup → 5. Editor preset**
+(tabel, atau mode YAML untuk blok `gcs`). Aturan di bawah tetap berlaku dan dicek sebelum file ditulis.
+Setelah menyimpan, tetap `git commit` agar perubahan direview.
+
 ```
 presets/
   base/       lapisan 1 - sama untuk semua drone (failsafe, mode, fence, logging)

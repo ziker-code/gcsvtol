@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from ..config import Settings
 from ..connection.manager import ConnectionManager
+from ..logs.flight import FlightRecorder
 from ..logs.session import SessionLog
 from ..mission.models import Mission, RawItem
 from ..presets.history import History
@@ -54,6 +55,34 @@ class AppContext:
         self.busy = threading.Lock()  # satu operasi berat (upload/misi) dalam satu waktu
         self._checklist_cache: tuple[float, list[CheckItem]] = (0.0, [])
         self._merged_cache: tuple[str | None, str | None, MergedPreset | None] = (None, None, None)
+        self.recorder = FlightRecorder(self.event)
+        self._rec_stop = threading.Event()
+        self._rec_lock = threading.Lock()
+        self._rec_thread: threading.Thread | None = None
+
+    # ------------------------------------------------------------------ perekam penerbangan (L-02)
+    def start_recorder(self, hz: float = 4.0) -> None:
+        if self._rec_thread and self._rec_thread.is_alive():
+            return
+        self._rec_stop.clear()
+
+        def loop() -> None:
+            while not self._rec_stop.wait(1.0 / hz):
+                self.record_tick()
+        self._rec_thread = threading.Thread(target=loop, name="flight-recorder", daemon=True)
+        self._rec_thread.start()
+
+    def stop_recorder(self) -> None:
+        self._rec_stop.set()
+
+    def record_tick(self) -> None:
+        try:
+            m = self.merged_active()
+            with self._rec_lock:
+                self.recorder.tick(self.conn.state, m.gcs.drop if m else None)
+        except Exception:  # noqa: BLE001 - perekam tidak boleh menjatuhkan aplikasi
+            import logging
+            logging.getLogger("krti.recorder").exception("recorder error")
 
     # ------------------------------------------------------------------ event
     def _on_conn_event(self, ev: dict) -> None:

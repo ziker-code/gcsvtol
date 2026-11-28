@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..connection.ports import list_serial_ports
+from ..logs.export import ResearchForm, read_entries, summarize, to_markdown
 from ..safety.checklist import all_ok
 from .context import AppContext
 from .deps import api_errors, ctx, require_connected
@@ -343,3 +344,47 @@ def logs_recent(n: int = 100, c: AppContext = Depends(ctx)):
 @router.get("/logs/files")
 def logs_files(c: AppContext = Depends(ctx)):
     return {"files": c.log.list_files()}
+
+
+# ---------------------------------------------------------------- ekspor log riset (L-02)
+def _session_file(c: AppContext, file: str | None):
+    name = file or c.log.path.name
+    if name not in c.log.list_files():
+        raise HTTPException(404, f"log sesi '{name}' tidak ditemukan")
+    return c.log.folder / name
+
+
+def _summary(c: AppContext, file: str | None):
+    path = _session_file(c, file)
+    m = c.merged_active()
+    min_v = m.gcs.min_battery_v if m else None
+    return summarize(read_entries(path), path.name, min_v), (m.unit if m else None)
+
+
+@router.get("/logs/summary")
+def logs_summary(file: str | None = None, c: AppContext = Depends(ctx)):
+    """Ringkasan penerbangan satu sesi + temuan otomatis (kandidat isi 'Masalah')."""
+    s, unit = _summary(c, file)
+    return s.to_dict() | {"unit": unit, "current": s.file == c.log.path.name}
+
+
+class ExportBody(BaseModel):
+    file: str | None = None
+    lr_id: str = ""
+    judul: str = ""
+    penulis: str = ""
+    masalah: str = ""
+    sebab: str = ""
+    solusi: str = ""
+    evaluasi: str = ""
+
+
+@router.post("/logs/export")
+def logs_export(body: ExportBody, c: AppContext = Depends(ctx)):
+    """Bangun entri log riset (Markdown, format masalah / sebab / solusi / evaluasi)."""
+    s, unit = _summary(c, body.file)
+    form = ResearchForm(**body.model_dump(exclude={"file"}))
+    md = to_markdown(s, form, unit)
+    lr = (body.lr_id.strip() or s.to_dict()["suggested_id"])
+    c.event("log_export", file=s.file, lr_id=lr)
+    return {"markdown": md, "filename": f"{lr}.md"}
